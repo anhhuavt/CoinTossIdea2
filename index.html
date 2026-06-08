@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coin Toss – Diamond Standing-Coin Jackpot & Live Roadmap</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Barlow+Condensed:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #0d0d0f; overflow-x: hidden; font-family: 'Barlow Condensed', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* ── Coin 3D ── */
+        .coin-scene { perspective: 600px; }
+        .coin-body { transform-style: preserve-3d; }
+        .coin-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+        @keyframes flipCoin {
+            0%   { transform: rotateY(0deg)   translateY(0px)   scale(1); }
+            30%  { transform: rotateY(540deg)  translateY(-80px) scale(1.25); }
+            70%  { transform: rotateY(1260deg) translateY(-80px) scale(1.25); }
+            100% { transform: rotateY(var(--final-rot)) translateY(0px) scale(1); }
+        }
+
+        /* ── Jackpot pool & glows ── */
+        @keyframes poolGlow  { 0%,100%{box-shadow:0 0 14px 4px rgba(255,200,0,.35)} 50%{box-shadow:0 0 30px 10px rgba(255,220,60,.8)} }
+        @keyframes standGlow { 0%,100%{box-shadow:0 0 22px 8px rgba(255,215,0,.55)} 50%{box-shadow:0 0 55px 20px rgba(255,235,130,1)} }
+        .pool-glow  { animation: poolGlow  2s   ease-in-out infinite; }
+        .stand-glow { animation: standGlow .9s  ease-in-out infinite; }
+
+        /* Diamond Text Effect for Double Jackpot */
+        @keyframes holoShine {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .diamond-text {
+            background: linear-gradient(90deg, #e0f2fe 0%, #22d3ee 20%, #ffffff 50%, #22d3ee 80%, #e0f2fe 100%);
+            background-size: 200% auto;
+            color: transparent;
+            -webkit-background-clip: text;
+            background-clip: text;
+            animation: holoShine 3s linear infinite;
+            filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.7));
+        }
+
+        /* ── Pulse ── */
+        @keyframes tierPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
+        .tier-pulse { animation: tierPulse 1.1s ease-in-out infinite; }
+
+        /* ── Standing coin wobble (realistic edge drop, bounce, and settle) ── */
+        @keyframes edgeSettle {
+            0%   { transform: rotateX(0deg) rotateZ(0deg) scale(1); filter: drop-shadow(0 0 0 rgba(0,0,0,0)); }
+            15%  { transform: rotateX(25deg) rotateZ(18deg) scale(1.05); filter: drop-shadow(0 20px 15px rgba(0,0,0,0.6)); }
+            35%  { transform: rotateX(15deg) rotateZ(-12deg) scale(1.04); filter: drop-shadow(0 10px 10px rgba(0,0,0,0.4)); }
+            55%  { transform: rotateX(15deg) rotateZ(8deg) scale(1.04); filter: drop-shadow(0 6px 8px rgba(0,0,0,0.3)); }
+            75%  { transform: rotateX(15deg) rotateZ(-4deg) scale(1.04); filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3)); }
+            90%  { transform: rotateX(15deg) rotateZ(2deg) scale(1.04); }
+            100% { transform: rotateX(15deg) rotateZ(0deg) scale(1.04); filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3)); }
+        }
+        @keyframes standIdle {
+            0%, 100% { transform: rotateX(15deg) rotateZ(-0.5deg) scale(1.04); filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3)); }
+            50%      { transform: rotateX(15deg) rotateZ(0.5deg) scale(1.04); filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3)); }
+        }
+        .edge-settle {
+            animation: edgeSettle 1.2s cubic-bezier(0.25, 1, 0.5, 1) forwards, standIdle 2s ease-in-out 1.2s infinite;
+        }
+
+        /* ── Win message ── */
+        @keyframes winPop {
+            0%  { opacity:0; transform:translate(-50%,-50%) scale(.4); }
+            65% { transform:translate(-50%,-50%) scale(1.08); }
+            100%{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+        }
+        .win-pop { animation: winPop .45s cubic-bezier(.34,1.56,.64,1) forwards; }
+
+        /* ── Jackpot banner ── */
+        @keyframes bannerDrop {
+            0%  { opacity:0; transform:translate(-50%,-50%) translateY(-50px) scale(.8); }
+            70% { transform:translate(-50%,-50%) translateY(6px) scale(1.04); }
+            100%{ opacity:1; transform:translate(-50%,-50%) translateY(0) scale(1); }
+        }
+        .banner-drop { animation: bannerDrop .55s cubic-bezier(.34,1.56,.64,1) forwards; }
+
+        /* ── Particles ── */
+        @keyframes particle { 0%{transform:translate(0,0) scale(1);opacity:1} 100%{transform:translate(var(--px),var(--py)) scale(0);opacity:0} }
+        .particle { animation: particle .9s ease-out forwards; }
+
+        /* ── Flying chips (fake player chips) ── */
+        @keyframes chipFlyDown {
+            0%   { transform: translate(-50%,-50%) scale(0.4) rotate(var(--rot)); opacity:0; }
+            15%  { opacity: 1; }
+            100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(calc(var(--rot) + 180deg)); opacity:1; }
+        }
+        @keyframes chipFlyUp {
+            0%   { transform: translate(-50%,-50%) scale(1) rotate(0deg); opacity:1; }
+            80%  { opacity: 0.6; }
+            100% { transform: translate(calc(-50% + var(--ux)), calc(-50% + var(--uy))) scale(0.3) rotate(var(--rot)); opacity:0; }
+        }
+        .chip-fly-down { animation: chipFlyDown var(--dur) cubic-bezier(.2,.8,.4,1) forwards; }
+        .chip-fly-up   { animation: chipFlyUp  0.7s cubic-bezier(.4,0,.8,.3) forwards; }
+    </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ─── Icons ────────────────────────────────────────────────────────────────────
+const Ico = ({ d, size=24, sw=2, cls="" }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24"
+         fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round"
+         strokeLinejoin="round" className={cls}>{d}</svg>
+);
+const IconInfo  = p => <Ico {...p} d={<><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></>}/>;
+const IconMenu  = p => <Ico {...p} d={<><line x1="4" x2="20" y1="6"  y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></>}/>;
+const IconX     = p => <Ico {...p} d={<><path d="M18 6 6 18"/><path d="M6 6l12 12"/></>}/>;
+const IconUndo  = p => <Ico {...p} d={<><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></>}/>;
+const IconUsers = p => <Ico {...p} d={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>}/>;
+const IconUser  = p => <Ico {...p} d={<><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>}/>;
+const IconGear  = p => <Ico {...p} d={<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></>}/>;
+const IconSwap  = p => <Ico {...p} d={<><path d="M7 16V4m0 0L3 8m4-4 4 4"/><path d="M17 8v12m0 0 4-4m-4 4-4-4"/></>}/>;
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+const PHASES = { BETTING:'BETTING', FLIPPING:'FLIPPING', PAYOUT:'PAYOUT' };
+const PHASE_TIMES = { BETTING:5, FLIPPING:4, PAYOUT:3 };
+const CHIP_VALUES = [10, 50, 100, 500, 1000];
+
+// ─── Standing-coin Jackpot (Option 5 fixed multiplier params) ───────────────────
+const JACKPOT_MULT     = 50;      
+const STAND_PROB       = 0.06;    
+const GOLD_STAND_PROB  = 0.10;    
+const WIN_MULT         = 1.97;    
+
+//// ─── Coin SVG ─────────────────────────────────────────────────────────────────
+const CoinFace = ({ side, gold=false, standing=false }) => {
+    const isH = side === 'H';
+    let outerGrad, innerGrad, textColor, borderColor;
+    if (standing) {
+        outerGrad=['#fff7d6','#ffe066','#f0b000','#b07000']; innerGrad=['#fffbe0','#ffe87a','#f0c020']; textColor='#7a5000'; borderColor='#fff0a0';
+    } else if (gold) {
+        outerGrad=['#ffe066','#ffc200','#e09000','#a06000']; innerGrad=['#fff3a0','#ffd700','#e0a800']; textColor='#5a3a00'; borderColor='#ffd700';
+    } else if (isH) {
+        outerGrad=['#f59e42','#d97706','#b45309','#7c3d0c']; innerGrad=['#fde68a','#f59e42','#d97706']; textColor='#7c3d0c'; borderColor='#fbbf24';
+    } else {
+        outerGrad=['#e2e8f0','#94a3b8','#64748b','#334155']; innerGrad=['#f8fafc','#cbd5e1','#94a3b8']; textColor='#334155'; borderColor='#cbd5e1';
+    }
+    const variant = standing ? 'st' : gold ? 'g' : 'n';
+    const id=`cg-${side}-${variant}`, igId=`ig-${side}-${variant}`, rId=`rg-${side}-${variant}`;
+    return (
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style={{width:'100%',height:'100%',display:'block'}}>
+            <defs>
+                <radialGradient id={id} cx="40%" cy="35%">
+                    <stop offset="0%" stopColor={outerGrad[0]}/><stop offset="40%" stopColor={outerGrad[1]}/>
+                    <stop offset="75%" stopColor={outerGrad[2]}/><stop offset="100%" stopColor={outerGrad[3]}/>
+                </radialGradient>
+                <radialGradient id={igId} cx="45%" cy="40%">
+                    <stop offset="0%" stopColor={innerGrad[0]}/><stop offset="55%" stopColor={innerGrad[1]}/>
+                    <stop offset="100%" stopColor={innerGrad[2]}/>
+                </radialGradient>
+                <linearGradient id={rId} x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="rgba(255,255,255,0.6)"/><stop offset="50%" stopColor="rgba(255,255,255,0)"/>
+                    <stop offset="100%" stopColor="rgba(0,0,0,0.2)"/>
+                </linearGradient>
+            </defs>
+            <circle cx="50" cy="50" r="49" fill={`url(#${id})`} stroke={borderColor} strokeWidth="1.5"/>
+            {[...Array(36)].map((_,i)=>{
+                const a=(i/36)*Math.PI*2, x1=50+44*Math.cos(a), y1=50+44*Math.sin(a), x2=50+48*Math.cos(a), y2=50+48*Math.sin(a);
+                return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={borderColor} strokeWidth="0.8" opacity="0.5"/>;
+            })}
+            <circle cx="50" cy="50" r="38" fill={`url(#${igId})`} stroke="rgba(255,255,255,0.3)" strokeWidth="0.8"/>
+            <ellipse cx="38" cy="34" rx="14" ry="8" fill={`url(#${rId})`} opacity="0.7"/>
+            {standing
+                ? <><text x="50" y="58" textAnchor="middle" dominantBaseline="middle" fontSize="34" fill={textColor} opacity="0.9">★</text><text x="24" y="34" fontSize="9" fill="#fff0a0" opacity="0.85">✦</text><text x="74" y="30" fontSize="7" fill="#fff0a0" opacity="0.75">✦</text></>
+                : <text x="50" y="57" textAnchor="middle" dominantBaseline="middle" fontSize="32" fontWeight="900" fill={textColor} fontFamily="serif" opacity="0.85">{isH?'H':'T'}</text>}
+            <circle cx="50" cy="50" r="49" fill={`url(#${rId})`} opacity="0.15"/>
+        </svg>
+    );
+};
+
+// ─── Standing coin edge view ──────────────
+const CoinEdge = () => (
+    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style={{width:'100%',height:'100%',display:'block'}}>
+        <defs>
+            <linearGradient id="edge-cyl" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#8a5600"/><stop offset="20%" stopColor="#f0b000"/>
+                <stop offset="44%" stopColor="#fff3b0"/><stop offset="50%" stopColor="#fffbe0"/>
+                <stop offset="56%" stopColor="#fff3b0"/><stop offset="80%" stopColor="#e0a000"/>
+                <stop offset="100%" stopColor="#7a4d00"/>
+            </linearGradient>
+            <linearGradient id="edge-vert" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="rgba(255,255,255,0.55)"/><stop offset="14%" stopColor="rgba(255,255,255,0)"/>
+                <stop offset="86%" stopColor="rgba(0,0,0,0)"/><stop offset="100%" stopColor="rgba(0,0,0,0.3)"/>
+            </linearGradient>
+        </defs>
+        <rect x="38" y="4" width="24" height="92" rx="11" fill="url(#edge-cyl)" stroke="#fff0a0" strokeWidth="1"/>
+        {[...Array(15)].map((_,i)=>{
+            const y = 9 + i*(82/14);
+            return <line key={i} x1="39.5" y1={y} x2="60.5" y2={y} stroke="rgba(110,65,0,0.35)" strokeWidth="0.7"/>;
+        })}
+        <rect x="38" y="4" width="24" height="92" rx="11" fill="url(#edge-vert)"/>
+    </svg>
+);
+
+const Chip = ({ value, colorClass }) => (
+    <div className={`w-8 h-8 md:w-10 md:h-10 rounded-full border-2 border-dashed border-white/70 flex items-center justify-center text-xs md:text-sm font-black shadow-lg ${colorClass}`}>
+        {value>=1000?`${value/1000}k`:value}
+    </div>
+);
+const chipColor = v => {
+    if (v===10)  return 'bg-gradient-to-br from-slate-300 to-slate-500 text-white';
+    if (v===50)  return 'bg-gradient-to-br from-emerald-400 to-emerald-700 text-white';
+    if (v===100) return 'bg-gradient-to-br from-sky-400 to-sky-700 text-white';
+    if (v===500) return 'bg-gradient-to-br from-violet-400 to-violet-700 text-white';
+    return 'bg-gradient-to-br from-yellow-300 to-amber-600 text-amber-950';
+};
+
+const Particles = ({ color }) => (
+    <div className="absolute inset-0 pointer-events-none overflow-hidden z-50">
+        {[...Array(18)].map((_,i)=>{
+            const a=(i/18)*360, dist=60+Math.random()*80;
+            return <div key={i} className="absolute particle rounded-full" style={{left:'50%',top:'50%',width:4+Math.random()*6+'px',height:4+Math.random()*6+'px',background:color,'--px':Math.cos(a*Math.PI/180)*dist+'px','--py':Math.sin(a*Math.PI/180)*dist+'px',animationDelay:Math.random()*.3+'s',animationDuration:.7+Math.random()*.5+'s'}}/>;
+        })}
+    </div>
+);
+
+//// ─── App ──────────────────────────────────────────────────────────────────────
+function App() {
+    const [phase, setPhase]         = useState(PHASES.BETTING);
+    const [timeLeft, setTimeLeft]   = useState(PHASE_TIMES[PHASES.BETTING]);
+    const [balance, setBalance]     = useState(10000);
+
+    const [playerBets, setPlayerBets] = useState({ H:0, T:0 });
+    const [fakeBets, setFakeBets]     = useState({ H:0, T:0 });
+    const [fakePlayers, setFakePlayers] = useState({ H:0, T:0 });
+    const [selectedChip, setSelectedChip] = useState(50);
+    const [visualChips, setVisualChips]   = useState({ H:[], T:[] });
+    const [betHistory, setBetHistory]     = useState([]);
+    const [isChipMenuOpen, setIsChipMenuOpen] = useState(false);
+
+    const [coinResult, setCoinResult]   = useState(null);
+    const [jackpotStage, setJackpotStage] = useState(null);
+    const [jackpotSide, setJackpotSide]   = useState(null);
+    const [goldFlipping, setGoldFlipping] = useState(false);
+
+    const [betBlockedToast, setBetBlockedToast] = useState(false);
+    const [showGuide, setShowGuide] = useState(false);
+    const [flyingChips, setFlyingChips] = useState([]);
+
+    const [isFlipping, setIsFlipping]   = useState(false);
+    const [showParticles, setShowParticles] = useState(false);
+    const [lastWinInfo, setLastWinInfo] = useState(null);
+
+    // Added Roadmap History State
+    const [history, setHistory] = useState(['H','T','T','H','H','T','H','H','T','H','T','H','H','T','T','H']);
+
+    // Dev cheats
+    const [showCheats, setShowCheats]   = useState(false);
+    const [cheatWin, setCheatWin]       = useState(false);
+    const [cheatStanding, setCheatStanding]   = useState(false);
+    const [cheatGoldStand, setCheatGoldStand] = useState(false);
+
+    const fakeBetRef = useRef(null);
+    const gridRef = useRef(null);
+
+    // Timer
+    useEffect(() => {
+        if (phase === PHASES.FLIPPING) return;
+        if (timeLeft > 0) {
+            const t = setTimeout(() => setTimeLeft(n => n-1), 1000);
+            return () => clearTimeout(t);
+        } else { advancePhase(); }
+    }, [timeLeft, phase]);
+
+    const advancePhase = () => {
+        if (phase===PHASES.BETTING) doFlip();
+        else                        startBetting();
+    };
+
+    //    // ── High-speed Fake Bets ──
+    useEffect(() => {
+        if (phase !== PHASES.BETTING) { clearInterval(fakeBetRef.current); return; }
+        fakeBetRef.current = setInterval(() => {
+            setFakeBets(prev => ({
+                H: prev.H + Math.floor(Math.random()*4000 + 600) + (Math.random()>.88 ? Math.floor(Math.random()*9000) : 0),
+                T: prev.T + Math.floor(Math.random()*4000 + 600) + (Math.random()>.88 ? Math.floor(Math.random()*9000) : 0),
+            }));
+            setFakePlayers(prev => ({
+                H: prev.H + Math.floor(Math.random()*40 + 8),
+                T: prev.T + Math.floor(Math.random()*40 + 8),
+            }));
+        }, 250);
+        return () => clearInterval(fakeBetRef.current);
+    }, [phase]);
+
+    // ── Flying fake chips ──
+    const flyIntervalRef = useRef(null);
+    useEffect(() => {
+        if (phase !== PHASES.BETTING) { clearInterval(flyIntervalRef.current); return; }
+        flyIntervalRef.current = setInterval(() => {
+            const side = Math.random() > 0.5 ? 'H' : 'T';
+            const vals = [10, 20, 30, 50];
+            const val = vals[Math.floor(Math.random()*vals.length)];
+            const destX = 15 + Math.random() * 70;
+            const destY = 15 + Math.random() * 55;
+            setFlyingChips(prev => {
+                const next = [...prev, {
+                    id: Math.random().toString(36).slice(2),
+                    side, destX, destY, val,
+                    rot: (Math.random()-0.5)*60,
+                    dur: 0.55 + Math.random()*0.3,
+                }];
+                return next.slice(-40);
+            });
+        }, 320);
+        return () => clearInterval(flyIntervalRef.current);
+    }, [phase]);
+
+    useEffect(() => {
+        if (phase !== PHASES.PAYOUT || !coinResult) return;
+        setFlyingChips(prev => prev.map(c => ({
+            ...c,
+            flyUp: c.side === (coinResult==='STAND' ? jackpotSide : coinResult),
+        })));
+        const t = setTimeout(() => setFlyingChips([]), 900);
+        return () => clearTimeout(t);
+    }, [phase, coinResult, jackpotSide]);
+
+    //    // ── Flip Phase ──
+    const doFlip = () => {
+        setPhase(PHASES.FLIPPING);
+
+        const hasBet = playerBets.H > 0 || playerBets.T > 0;
+        const topBet = playerBets.H >= playerBets.T ? 'H' : 'T';
+
+        const standing = cheatStanding || Math.random() < STAND_PROB;
+
+        let result;
+        if (standing) {
+            result = 'STAND';
+        } else {
+            result = Math.random() > .5 ? 'H' : 'T';
+            if (hasBet && cheatWin) result = topBet;
+        }
+
+        setCoinResult(result);
+        setJackpotStage(null);
+        setJackpotSide(null);
+        setIsFlipping(true);
+
+        setTimeout(() => {
+            setIsFlipping(false);
+            if (result === 'STAND') runJackpotSequence();
+            else                    doPayout(result);
+        }, 2500);
+    };
+
+    // ── Standing-coin Diamond Jackpot sequence ──
+    const runJackpotSequence = () => {
+        setJackpotStage('STANDING');
+        setShowParticles(true);
+        setTimeout(() => setShowParticles(false), 1400);
+
+        setTimeout(() => {
+            const goldStand = cheatGoldStand || Math.random() < GOLD_STAND_PROB;
+            const side = goldStand ? 'STAND' : (Math.random() > .5 ? 'H' : 'T');
+            setJackpotSide(side);
+            setGoldFlipping(true);
+            setJackpotStage('GOLD_FLIP');
+
+            setTimeout(() => {
+                setGoldFlipping(false);
+                setJackpotStage('RESULT');
+                setShowParticles(true);
+                setTimeout(() => setShowParticles(false), 1400);
+                doJackpotPayout(side);
+            }, 2200);
+        }, 1800);
+    };
+
+    const doPayout = (result) => {
+        setPhase(PHASES.PAYOUT);
+        setTimeLeft(PHASE_TIMES[PHASES.PAYOUT]);
+        let winAmount = 0, msg = '';
+        if (playerBets[result] > 0) {
+            winAmount = Math.floor(playerBets[result] * WIN_MULT);
+            msg = `YOU WIN +$${winAmount.toLocaleString()}`;
+            setBalance(b => b + winAmount);
+        } else if (playerBets.H > 0 || playerBets.T > 0) {
+            msg = 'YOU LOSE';
+        }
+        setLastWinInfo(msg || null);
+        setHistory(prev => [result, ...prev].slice(0, 60)); // Add to Roadmap History
+    };
+
+    const doJackpotPayout = (side) => {
+        setPhase(PHASES.PAYOUT);
+        setTimeLeft(PHASE_TIMES[PHASES.PAYOUT]);
+
+        if (side === 'STAND') {
+            const totalBet = playerBets.H + playerBets.T;
+            if (totalBet > 0) {
+                const reward = totalBet * 100;
+                setBalance(b => b + reward);
+                setLastWinInfo(`💎 DOUBLE JACKPOT! +$${reward.toLocaleString()}`);
+            } else {
+                setLastWinInfo(null);
+            }
+        } else {
+            if (playerBets[side] > 0) {
+                const reward = playerBets[side] * JACKPOT_MULT;
+                setBalance(b => b + reward);
+                setLastWinInfo(`🎰 JACKPOT! +$${reward.toLocaleString()}`);
+            } else if (playerBets.H > 0 || playerBets.T > 0) {
+                setLastWinInfo('JACKPOT MISSED');
+            } else {
+                setLastWinInfo(null);
+            }
+        }
+        // For roadmap, count jackpot wins as the winning side, or don't record if standing.
+        if (side !== 'STAND') {
+            setHistory(prev => [side, ...prev].slice(0, 60));
+        }
+    };
+
+    const startBetting = () => {
+        setPhase(PHASES.BETTING);
+        setTimeLeft(PHASE_TIMES[PHASES.BETTING]);
+        setPlayerBets({ H:0, T:0 });
+        setFakeBets({ H:0, T:0 });
+        setFakePlayers({ H:0, T:0 });
+        setVisualChips({ H:[], T:[] });
+        setBetHistory([]);
+        setCoinResult(null);
+        setJackpotStage(null);
+        setJackpotSide(null);
+        setGoldFlipping(false);
+        setBetBlockedToast(false);
+        setFlyingChips([]);
+        setLastWinInfo(null);
+        setIsChipMenuOpen(false);
+    };
+
+    const addVisualChip = (type, value, colorClass, forceId=null) => {
+        const id = forceId || Math.random().toString(36).slice(2);
+        setVisualChips(prev => {
+            const arr = [...prev[type]];
+            if (arr.length > 22) arr.shift();
+            arr.push({ id, value, colorClass, x:20+Math.random()*60, y:20+Math.random()*55 });
+            return { ...prev, [type]: arr };
+        });
+        return id;
+    };
+
+    const handlePlaceBet = (type) => {
+        if (phase !== PHASES.BETTING || balance < selectedChip) return;
+        if (playerBets[type==='H'?'T':'H'] > 0) {
+            setBetBlockedToast(true);
+            setTimeout(() => setBetBlockedToast(false), 1800);
+            return;
+        }
+        const id = Math.random().toString(36).slice(2);
+        setBalance(b => b-selectedChip);
+        setPlayerBets(p => ({ ...p, [type]:p[type]+selectedChip }));
+        setBetHistory(p => [...p, { type, amount:selectedChip, id }]);
+        addVisualChip(type, selectedChip, 'bg-blue-600', id);
+    };
+
+    const handleDouble = () => {
+        if (phase !== PHASES.BETTING) return;
+        const total = playerBets.H + playerBets.T;
+        if (!total || balance < total) return;
+        setBalance(b => b-total);
+        ['H','T'].forEach(t => {
+            if (playerBets[t] > 0) {
+                const id = Math.random().toString(36).slice(2);
+                setBetHistory(p => [...p, { type:t, amount:playerBets[t], id }]);
+                setPlayerBets(p => ({ ...p, [t]:p[t]*2 }));
+                addVisualChip(t, playerBets[t], 'bg-blue-600', id);
+            }
+        });
+    };
+
+    const handleUndo = () => {
+        if (phase !== PHASES.BETTING || !betHistory.length) return;
+        const last = betHistory[betHistory.length-1];
+        setBalance(b => b+last.amount);
+        setPlayerBets(p => ({ ...p, [last.type]:p[last.type]-last.amount }));
+        setVisualChips(p => ({ ...p, [last.type]:p[last.type].filter(c=>c.id!==last.id) }));
+        setBetHistory(p => p.slice(0,-1));
+    };
+
+    const handleCancel = () => {
+        if (phase !== PHASES.BETTING || !betHistory.length) return;
+        setBalance(b => b+betHistory.reduce((s,b)=>s+b.amount,0));
+        setPlayerBets({ H:0, T:0 });
+        setVisualChips({ H:[], T:[] });
+        setBetHistory([]);
+    };
+
+    //    // Derived Live Stats
+    const moneyH = fakeBets.H + playerBets.H;
+    const moneyT = fakeBets.T + playerBets.T;
+    const poolTotal = moneyH + moneyT;
+    const moneyHPct = poolTotal > 0 ? Math.round(moneyH / poolTotal * 100) : 50;
+    const moneyTPct = 100 - moneyHPct;
+    const playersH = fakePlayers.H + (playerBets.H > 0 ? 1 : 0);
+    const playersT = fakePlayers.T + (playerBets.T > 0 ? 1 : 0);
+    const fmtMoney = n => n >= 1e6 ? (n/1e6).toFixed(2)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'k' : String(n);
+
+    // Roadmap calculations
+    const headCount = history.filter(r=>r==='H').length;
+    const tailCount = history.filter(r=>r==='T').length;
+    const totalHistory = history.length || 1;
+    const headPct = Math.round(headCount/totalHistory*100);
+    const tailPct = Math.round(tailCount/totalHistory*100);
+
+    const chron = [...history].reverse();
+    const cols=[]; let curCol=[], lastR=null;
+    chron.forEach(r => { if(r===lastR){curCol.push(r);}else{if(curCol.length)cols.push(curCol);curCol=[r];}lastR=r; });
+    if(curCol.length)cols.push(curCol);
+    const displayCols = cols.slice(-40);
+
+    useEffect(() => {
+        if(gridRef.current) setTimeout(()=>gridRef.current?.scrollTo({left:gridRef.current.scrollWidth,behavior:'smooth'}),50);
+    }, [history]);
+
+    // Calculate realistic final rotation. If STAND, it ends up perfectly edge-on (+90deg offset)
+    const finalRotY = coinResult === 'STAND' ? 1890 : (coinResult === 'H' ? 1800 : 1980);
+    
+    const phaseLabel = phase===PHASES.BETTING ? 'Place bet now' : phase===PHASES.FLIPPING ? 'Flipping…' : 'Result';
+    const isBettingOpen = phase === PHASES.BETTING;
+    const isJackpotActive = jackpotStage !== null;
+
+    return (
+        <div className="min-h-screen bg-[#1a1a1a] flex items-center justify-center p-0 md:p-4 select-none">
+        <div className="w-full max-w-md h-[100dvh] md:h-[900px] md:rounded-2xl shadow-2xl relative overflow-hidden flex flex-col"
+             style={{background:'linear-gradient(180deg,#4a7c4a 0%,#3d6b3d 45%,#2d5a2d 100%)', border:'3px solid #2a4a2a'}}>
+
+            {/* ════════════════════════════════════════════════════════════════
+                GUIDE MODAL
+            ════════════════════════════════════════════════════════════════ */}
+            {showGuide && (
+                <div className="absolute inset-0 z-[100] flex items-end justify-center"
+                     style={{background:'rgba(0,0,0,0.72)', backdropFilter:'blur(4px)'}}>
+                    <div className="w-full rounded-t-3xl overflow-hidden shadow-2xl"
+                         style={{background:'linear-gradient(170deg,#1a2e1a 0%,#0f1f0f 100%)', border:'2px solid rgba(255,255,255,0.1)', borderBottom:'none', maxHeight:'88dvh', overflowY:'auto'}}>
+                        <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-white/10">
+                            <span className="text-white font-black text-lg tracking-wide">How to Play</span>
+                            <button onClick={()=>setShowGuide(false)} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors"><IconX size={16} sw={2.5}/></button>
+                        </div>
+                        <div className="px-5 py-4 flex flex-col gap-5 pb-8">
+                            <div>
+                                <h3 className="text-yellow-400 font-black text-sm uppercase tracking-widest mb-2">🎮 Basic Rules</h3>
+                                <div className="text-white/80 text-sm leading-relaxed flex flex-col gap-1.5">
+                                    <p>Place your bet on <span className="text-amber-300 font-bold">HEAD</span> or <span className="text-green-300 font-bold">TAIL</span> before the timer runs out.</p>
+                                    <p>You can only bet on one side per round — not both.</p>
+                                    <p>If the coin lands on your side, you win!</p>
+                                </div>
+                            </div>
+                            <div>
+                                <h3 className="text-yellow-400 font-black text-sm uppercase tracking-widest mb-2">💰 Payouts</h3>
+                                <div className="rounded-xl overflow-hidden border border-white/10">
+                                    <div className="flex items-center justify-between px-4 py-2.5 bg-white/5">
+                                        <span className="text-white/70 text-sm">Normal win</span>
+                                        <span className="text-white font-black">× 1.97</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <h3 className="text-yellow-400 font-black text-sm uppercase tracking-widest mb-3">🎰 Standing Coin Jackpot</h3>
+                                <p className="text-white/70 text-sm mb-3">The jackpot pays a fixed <span className="text-yellow-300 font-bold">×50</span> on your bet, and it hits the moment the coin lands <span className="text-yellow-300 font-bold">standing on its edge</span>.</p>
+                                <div className="flex flex-col gap-2">
+                                    <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 border border-yellow-700/50" style={{background:'linear-gradient(135deg,#3d2e06,#1a1304)'}}>
+                                        <span className="text-2xl shrink-0">🪙</span>
+                                        <div className="flex-1">
+                                            <span className="text-yellow-300 font-black text-sm uppercase tracking-wider">Coin Stands</span>
+                                            <p className="text-white/55 text-[11px] leading-snug">A standing coin triggers the jackpot. The game then tosses a gold coin to decide which side — <span className="text-amber-300 font-bold">HEAD</span> or <span className="text-green-300 font-bold">TAIL</span> — wins the jackpot.</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 border border-yellow-700/50" style={{background:'linear-gradient(135deg,#3d2e06,#1a1304)'}}>
+                                        <span className="text-2xl shrink-0">🧮</span>
+                                        <div className="flex-1">
+                                            <span className="text-yellow-300 font-black text-sm uppercase tracking-wider">Your Reward</span>
+                                            <p className="text-white/55 text-[11px] leading-snug">If your side wins, your reward is a fixed multiplier on your bet:</p>
+                                            <p className="text-white font-bold text-[11px] mt-0.5">your bet × 50</p>
+                                        </div>
+                                    </div>
+                                    {/* Double Jackpot with Diamond styling */}
+                                    <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 border border-cyan-500/60" style={{background:'linear-gradient(135deg,#083344,#041e2a)'}}>
+                                        <span className="text-2xl shrink-0">💎</span>
+                                        <div className="flex-1">
+                                            <span className="text-cyan-300 font-black text-sm uppercase tracking-wider">Double Jackpot</span>
+                                            <p className="text-white/60 text-[11px] leading-snug">If the gold coin <span className="text-cyan-200 font-bold">also stands</span>, EVERY bet on both sides wins a massive <span className="text-white font-black diamond-text">×100</span> reward!</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <div className="relative flex-1 flex flex-col min-h-0">
+                {/* ── Diamond Double Jackpot Panel (Option 5 Native) ── */}
+                <div className="shrink-0 px-2.5 pt-2.5 pb-0 z-30">
+                    <div className="pool-glow rounded-2xl overflow-hidden border border-yellow-500/40 shadow-2xl"
+                         style={{background:'linear-gradient(160deg,rgba(40,30,0,0.55) 0%,rgba(0,0,0,0.78) 100%)', backdropFilter:'blur(8px)'}}>
+                        <div className="flex items-center justify-center gap-2 py-1 border-b border-yellow-500/20"
+                             style={{background:'linear-gradient(90deg,transparent,rgba(255,215,0,0.16),transparent)'}}>
+                            <span className="text-[9px] font-black uppercase tracking-[0.25em] text-yellow-400/90">✦ Standing Coin Jackpot ✦</span>
+                        </div>
+                        
+                        <div className="flex relative overflow-hidden">
+                            <div className="absolute inset-0 pointer-events-none" style={{background:'linear-gradient(180deg,rgba(255,200,0,0.07) 0%,transparent 100%)'}}/>
+                            
+                            {/* Left Side: Diamond Double Jackpot */}
+                            <div className="flex-1 flex flex-col items-center justify-center py-2 px-1 border-r border-white/10 z-10 relative overflow-hidden">
+                                <div className="absolute inset-0 pointer-events-none" style={{background:'linear-gradient(180deg,rgba(34,211,238,0.15) 0%,transparent 100%)'}}/>
+                                <span className="z-10 text-[8px] md:text-[9px] font-bold uppercase tracking-[0.15em] text-cyan-200/85 mb-0.5">Gold Coin Stands</span>
+                                <div className="z-10 tier-pulse font-black tracking-tight flex items-center gap-1 diamond-text"
+                                     style={{fontSize:'28px'}}>
+                                    <span style={{fontSize:'22px', textShadow:'none', color:'white', filter:'drop-shadow(0 0 6px rgba(34,211,238,0.7))'}}>💎</span>×100
+                                </div>
+                                <span className="z-10 text-[8px] font-black uppercase tracking-[0.1em] text-cyan-300/90 mt-0.5 text-center leading-tight">Both Bets Win</span>
+                            </div>
+
+                            {/* Right Side: Base Jackpot */}
+                            <div className="flex-1 flex flex-col items-center justify-center py-2 px-1 z-10 relative overflow-hidden">
+                                <div className="absolute inset-0 pointer-events-none" style={{background:'linear-gradient(180deg,rgba(255,200,0,0.16) 0%,transparent 100%)'}}/>
+                                <span className="z-10 text-[8px] md:text-[9px] font-bold uppercase tracking-[0.15em] text-amber-200/85 mb-0.5">Gold Coin Jackpot</span>
+                                <div className="z-10 tier-pulse font-black tracking-tight flex items-center gap-1"
+                                     style={{fontSize:'28px', color:'#ffd700', textShadow:'0 0 15px rgba(255,215,0,0.7)'}}>
+                                    <span style={{fontSize:'22px'}}>🪙</span>×{JACKPOT_MULT}
+                                </div>
+                                <span className="z-10 text-[8px] font-black uppercase tracking-[0.1em] text-amber-400/90 mt-0.5 text-center leading-tight">Winning Bet Only</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="shrink-0 flex items-center gap-2 px-3 pt-2 pb-1 z-30">
+                    <div className="relative mr-auto">
+                        <button onClick={()=>setShowCheats(!showCheats)}
+                            className="flex items-center gap-1.5 bg-black/30 border border-white/20 rounded-lg px-2.5 py-1 text-white/60 hover:text-white/90 hover:bg-black/50 transition-all">
+                            <IconGear size={13}/>
+                            <span className="text-[10px] font-bold">Dev</span>
+                        </button>
+                        {showCheats && (
+                            <div className="absolute top-9 left-0 bg-gray-900 text-white p-3 rounded-xl shadow-2xl w-52 text-sm z-[70] border border-gray-700">
+                                <h4 className="font-bold mb-2 text-red-400 border-b border-gray-700 pb-1">Dev Cheats</h4>
+                                <label className="flex items-center gap-2 mb-2 cursor-pointer">
+                                    <input type="checkbox" checked={cheatWin} onChange={e=>setCheatWin(e.target.checked)} className="accent-red-500 w-4 h-4"/>
+                                    <span>Sure Win</span>
+                                </label>
+                                <label className="flex items-center gap-2 mb-2 cursor-pointer">
+                                    <input type="checkbox" checked={cheatStanding} onChange={e=>setCheatStanding(e.target.checked)} className="accent-yellow-400 w-4 h-4"/>
+                                    <span>Force Standing Coin (Jackpot)</span>
+                                </label>
+                                <label className="flex items-center gap-2 mb-1 cursor-pointer">
+                                    <input type="checkbox" checked={cheatGoldStand} onChange={e=>setCheatGoldStand(e.target.checked)} className="accent-yellow-400 w-4 h-4"/>
+                                    <span>Gold Coin Stands (x100)</span>
+                                </label>
+                            </div>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-1 bg-black/40 border border-white/15 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white/80 whitespace-nowrap">
+                        <span>Min: 999.99K</span><span className="text-white/40 mx-0.5">|</span><IconSwap size={9} cls="text-white/50"/><span className="text-white/40 mx-0.5">|</span><span>Max: 999.99K</span>
+                    </div>
+                    <button onClick={()=>setShowGuide(true)} className="w-8 h-8 rounded-full bg-black/40 border border-white/15 flex items-center justify-center text-white/90 hover:bg-white/20 shrink-0 transition-colors"><IconInfo size={16}/></button>
+                    <button className="w-8 h-8 rounded-full bg-black/40 border border-white/15 flex items-center justify-center text-white/90 hover:bg-black/60 shrink-0"><IconMenu size={16}/></button>
+                </div>
+
+                <div className="flex-1 flex flex-col items-center justify-center z-10 pointer-events-none relative min-h-0">
+                    
+                    {/* ── Moved Online Players to Top Left (Option 4 style) ── */}
+                    <div className="absolute top-2 left-2 z-20 pointer-events-auto">
+                        <div className="flex items-center gap-1.5 bg-black/40 backdrop-blur-sm rounded-xl px-3 py-1.5 border border-white/10 shadow hover:bg-black/50 transition-colors cursor-pointer">
+                            <IconUsers size={14} cls="text-white/70"/>
+                            <span className="text-white font-bold text-sm">{(9382+fakeBets.H%100).toLocaleString()}</span>
+                        </div>
+                    </div>
+
+                    {(jackpotStage==='STANDING' || jackpotStage==='GOLD_FLIP') && (
+                        <div className="absolute top-[8%] left-1/2 -translate-x-1/2 z-50 banner-drop whitespace-nowrap text-center">
+                            <div className="px-4 py-1.5 rounded-xl font-black text-xl shadow-2xl border-2"
+                                 style={{background:'linear-gradient(135deg,rgba(255,215,0,0.35),#111)',borderColor:'#ffd700',color:'#ffe680',textShadow:'0 0 20px #ffd700'}}>
+                                {jackpotStage==='STANDING' ? '🪙 COIN IS STANDING!' : '🪙 TOSSING GOLD COIN…'}
+                            </div>
+                            <div className="mt-1 text-[11px] font-bold text-yellow-200/80">
+                                {jackpotStage==='STANDING' ? 'Tossing a gold coin to decide the winner…' : 'Which side wins the jackpot?'}
+                            </div>
+                        </div>
+                    )}
+
+                    {phase===PHASES.PAYOUT && lastWinInfo && jackpotStage!=='STANDING' && jackpotStage!=='GOLD_FLIP' && (
+                        <div className={`absolute top-[8%] left-1/2 -translate-x-1/2 z-40 win-pop whitespace-nowrap font-black text-2xl drop-shadow-lg
+                            ${lastWinInfo.includes('DOUBLE JACKPOT') ? 'diamond-text text-[28px]'
+                              : lastWinInfo.includes('JACKPOT!') ? 'text-yellow-300'
+                              : lastWinInfo.includes('WIN') ? 'text-emerald-300'
+                              : 'text-red-400'}`}>
+                            {lastWinInfo}
+                        </div>
+                    )}
+
+                    {showParticles && <Particles color={jackpotSide==='STAND' ? '#22d3ee' : '#ffd700'}/>}
+
+                    {/* Dual Coin Container from Option 5 */}
+                    <div className="relative" style={{width: 150, height: 150}}>
+                        {showParticles && (
+                            <div className="absolute inset-0 rounded-full pointer-events-none z-10"
+                                 style={{boxShadow:`0 0 70px 35px ${jackpotSide==='STAND' ? 'rgba(34,211,238,0.5)' : 'rgba(255,215,0,0.6)'}`}}/>
+                        )}
+
+                        {/* ── BASE COIN WRAPPER ── */}
+                        <div className="absolute top-0 left-0 w-full h-full"
+                             style={{
+                                 transform: isJackpotActive ? 'translateX(-135px) scale(0.75)' : 'translateX(0px) scale(1)',
+                                 transition: 'transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                                 zIndex: isJackpotActive ? 10 : 20
+                             }}>
+                            <div className="coin-scene w-full h-full">
+                                {(!isFlipping && coinResult==='STAND') ? (
+                                    <div className="w-full h-full flex items-center justify-center edge-settle">
+                                        <CoinEdge/>
+                                    </div>
+                                ) : (
+                                    <div className="coin-body w-full h-full"
+                                         style={{
+                                             transformStyle:'preserve-3d',
+                                             transform: isFlipping ? 'rotateY(0deg)' : coinResult ? `rotateY(${coinResult==='H'?0:180}deg)` : 'rotateY(0deg)',
+                                             animation: isFlipping ? 'flipCoin 2.4s cubic-bezier(.4,0,.2,1) forwards' : 'none',
+                                             '--final-rot':`${finalRotY}deg`,
+                                         }}>
+                                        <div className="coin-face absolute inset-0" style={{backfaceVisibility:'hidden'}}><CoinFace side="H"/></div>
+                                        <div className="coin-face absolute inset-0" style={{backfaceVisibility:'hidden',transform:'rotateY(180deg)'}}><CoinFace side="T"/></div>
+                                    </div>
+                                )}
+                                {(coinResult==='STAND' && isJackpotActive) && (
+                                    <div className="stand-glow absolute inset-0 rounded-full pointer-events-none"/>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* ── GOLD COIN WRAPPER ── */}
+                        <div className="absolute top-0 left-0 w-full h-full"
+                             style={{
+                                 transform: isJackpotActive ? 'translate(0px, 0px) scale(1)' : 'translate(125px, -95px) scale(0.4)',
+                                 transition: 'transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                                 zIndex: isJackpotActive ? 20 : 10
+                             }}>
+                            <div className="coin-scene w-full h-full">
+                                {(!goldFlipping && jackpotSide==='STAND') ? (
+                                    <div className="w-full h-full flex items-center justify-center edge-settle">
+                                        <CoinEdge/>
+                                    </div>
+                                ) : (
+                                    <div className="coin-body w-full h-full"
+                                         style={{
+                                             transformStyle:'preserve-3d',
+                                             transform: goldFlipping ? 'rotateY(0deg)' : jackpotSide ? `rotateY(${jackpotSide==='H'?0:180}deg)` : 'rotateY(0deg)',
+                                             animation: goldFlipping ? 'flipCoin 2.2s cubic-bezier(.4,0,.2,1) forwards' : 'none',
+                                             '--final-rot': jackpotSide ? (jackpotSide==='STAND' ? '1890deg' : jackpotSide==='T'?'1980deg':'1800deg') : '0deg',
+                                         }}>
+                                        <div className="coin-face absolute inset-0" style={{backfaceVisibility:'hidden'}}><CoinFace side="H" gold/></div>
+                                        <div className="coin-face absolute inset-0" style={{backfaceVisibility:'hidden',transform:'rotateY(180deg)'}}><CoinFace side="T" gold/></div>
+                                    </div>
+                                )}
+                            </div>
+                            
+                            <div className="absolute pointer-events-none w-[200px] text-center"
+                                 style={{
+                                     bottom: '-80px',
+                                     left: '50%',
+                                     transform: 'translateX(-50%)',
+                                     opacity: isJackpotActive ? 0 : 1,
+                                     transition: 'opacity 0.4s ease-out',
+                                     color: '#ffd700',
+                                     fontSize: '25px',
+                                     fontWeight: '900',
+                                     fontFamily: '"Cinzel Decorative", serif',
+                                     textShadow: '0 4px 10px rgba(0,0,0,0.9), 0 0 15px rgba(255,215,0,0.7)'
+                                 }}>
+                                Jackpot Gold Coin
+                            </div>
+                        </div>
+
+                    </div>
+
+                    {jackpotStage==='RESULT' && (
+                        <div className="mt-2 relative z-30">
+                            {jackpotSide==='STAND' ? (
+                                <div className="px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-widest border border-cyan-400/80 shadow-[0_0_20px_rgba(34,211,238,0.4)]"
+                                     style={{background:'rgba(8,51,68,0.8)', backdropFilter:'blur(4px)'}}>
+                                    <span className="text-[13px] mr-1" style={{filter:'drop-shadow(0 0 4px rgba(34,211,238,0.8))'}}>💎</span>
+                                    <span className="text-cyan-100 drop-shadow-md">Gold Coin Stood → Both Sides Win ×100</span>
+                                    <span className="text-[13px] ml-1" style={{filter:'drop-shadow(0 0 4px rgba(34,211,238,0.8))'}}>💎</span>
+                                </div>
+                            ) : (
+                                <div className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border"
+                                     style={{color:'#ffe680',borderColor:'#ffd700',background:'rgba(255,215,0,0.13)',textShadow:'0 0 8px #ffd700', backdropFilter:'blur(4px)'}}>
+                                    Gold Coin → {jackpotSide==='H'?'HEAD':'TAIL'} wins the jackpot
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* ── FLOATING LIVE BETTING PANEL (Option 4 Style) ── */}
+                    <div className={`absolute left-1/2 top-[65%] -translate-x-1/2 -translate-y-1/2 z-30 w-[88%] max-w-[330px] px-4 py-2 rounded-2xl shadow-2xl border border-white/15 pointer-events-none transition-all duration-500
+                        ${isBettingOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}
+                         style={{background:'linear-gradient(160deg,rgba(12,22,12,0.80) 0%,rgba(0,0,0,0.84) 100%)', backdropFilter:'blur(10px)'}}>
+                        
+                        <div className="flex items-center justify-center gap-1.5 mb-1.5">
+                            <span className={`w-1.5 h-1.5 rounded-full ${isBettingOpen ? 'bg-red-500 animate-pulse' : 'bg-gray-500'}`}/>
+                            <span className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.18em] text-white/70">
+                                {isBettingOpen ? 'Live Bets' : 'Round Pool'}
+                            </span>
+                            <span className="text-[9px] md:text-[10px] font-bold text-white/40 tabular-nums">· ${fmtMoney(moneyH + moneyT)} total</span>
+                        </div>
+
+                        <div className="flex items-end justify-between mb-1.5">
+                            {/* Head Live Stats */}
+                            <div className="flex flex-col items-start gap-1">
+                                <div className="flex items-center gap-1">
+                                    <span className="w-4 h-4 md:w-5 md:h-5 rounded-full bg-[#ea580c] text-white text-[9px] md:text-[11px] font-black flex items-center justify-center">H</span>
+                                    <span className="text-[10px] md:text-xs font-black text-[#fb923c] uppercase tracking-wide">Head</span>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-base md:text-lg font-black text-[#fb923c] leading-none tabular-nums">${fmtMoney(moneyH)}</span>
+                                    <span className="flex items-center gap-0.5 text-[8px] md:text-[13px] font-bold text-white/45 tabular-nums">
+                                        <IconUsers size={12} cls="text-orange-400"/>{playersH.toLocaleString()}
+                                    </span>
+                                </div>
+                            </div>
+                            {/* Tail Live Stats */}
+                            <div className="flex flex-col items-end gap-1">
+                                <div className="flex items-center gap-1">
+                                    <span className="text-[10px] md:text-xs font-black text-[#4ade80] uppercase tracking-wide">Tail</span>
+                                    <span className="w-4 h-4 md:w-5 md:h-5 rounded-full bg-[#15803d] text-white text-[9px] md:text-[11px] font-black flex items-center justify-center">T</span>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <span className="flex items-center gap-0.5 text-[8px] md:text-[13px] font-bold text-white/45 tabular-nums">
+                                        <IconUsers size={12} cls="text-green-400"/>{playersT.toLocaleString()}
+                                    </span>
+                                    <span className="text-base md:text-lg font-black text-[#4ade80] leading-none tabular-nums">${fmtMoney(moneyT)}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Live Bet Proportion Bar */}
+                        <div className="flex w-full h-4 md:h-5 rounded-full overflow-hidden border border-white/10 shadow-inner bg-black/40">
+                            <div className="bg-gradient-to-r from-[#fb923c] to-[#c2410c] flex items-center justify-start pl-2 overflow-hidden whitespace-nowrap transition-[width] duration-300 ease-out"
+                                 style={{width:`${moneyHPct}%`}}>
+                                <span className="text-white text-[8px] md:text-[10px] font-black tabular-nums">{moneyHPct}%</span>
+                            </div>
+                            <div className="bg-gradient-to-l from-[#16a34a] to-[#15803d] flex items-center justify-end pr-2 overflow-hidden whitespace-nowrap transition-[width] duration-300 ease-out"
+                                 style={{width:`${moneyTPct}%`}}>
+                                <span className="text-white text-[8px] md:text-[10px] font-black tabular-nums">{moneyTPct}%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                {phase !== PHASES.FLIPPING && (
+                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 z-40 pointer-events-none">
+                    <div className={`flex flex-col items-center justify-center px-7 py-1.5 rounded-full border-2 shadow-xl
+                        ${timeLeft<=3 && phase===PHASES.BETTING
+                            ? 'border-red-400 bg-gradient-to-b from-[#3a0a0a] to-[#1a0000] animate-pulse'
+                            : 'border-[#4ade80] bg-gradient-to-b from-[#0a2a10] to-[#050f07]'}`}>
+                        <span className="text-[9px] uppercase font-bold tracking-widest leading-none mb-0.5 text-white/70">
+                            {phaseLabel}
+                        </span>
+                        <span className={`text-2xl font-black leading-none
+                            ${timeLeft<=3&&phase===PHASES.BETTING ? 'text-red-400'
+                            : 'text-[#4ade80]'}`}>
+                            {timeLeft}
+                        </span>
+                    </div>
+                </div>
+                )}
+            </div>
+
+            <div className="h-5 shrink-0 bg-gradient-to-b from-[#5a3a18] to-[#3a2208] border-y-2 border-[#2a1508] shadow-[0_4px_10px_rgba(0,0,0,0.5)] relative z-20"/>
+
+            <div className="h-[30%] min-h-[190px] shrink-0 bg-[#5c3d22] p-2.5 flex gap-2.5 relative z-10">
+                {betBlockedToast && (
+                    <div className="absolute inset-x-3 top-3 z-50 flex justify-center pointer-events-none">
+                        <div className="bg-black/90 text-white text-xs font-black px-4 py-2 rounded-full border border-white/20 shadow-xl tracking-wide">
+                            ⚠️ Can't bet on both sides
+                        </div>
+                    </div>
+                )}
+
+                <div onClick={()=>handlePlaceBet('H')}
+                    className={`flex-1 rounded-xl border-4 relative overflow-hidden flex flex-col shadow-lg transition-all duration-200
+                        ${isBettingOpen ? 'cursor-pointer hover:shadow-xl hover:-translate-y-0.5 active:scale-[.98]' : ''}
+                        border-[#b88c51] bg-gradient-to-b from-[#d1a870] to-[#b38550]
+                        ${((coinResult==='H')||(coinResult==='STAND'&&jackpotSide==='H'))&&phase===PHASES.PAYOUT ? 'ring-4 ring-yellow-400 ring-offset-2 ring-offset-[#5c3d22] scale-[1.02] z-10' : ''}`}>
+                    <div className="text-white text-center py-1.5 text-2xl font-black tracking-[0.08em] border-b border-black/10 bg-black/10">HEAD</div>
+                    <div className="flex-1 relative">
+                        {flyingChips.filter(c=>c.side==='H').map(c=>(
+                            <div key={c.id} className={c.flyUp ? 'chip-fly-up' : 'chip-fly-down'}
+                                 style={{position:'absolute', left:`${c.destX}%`, top:`${c.destY}%`, '--rot':`${c.rot}deg`, '--dur':`${c.dur}s`, '--dx':'0px', '--dy':'0px', '--ux':`${(Math.random()-0.5)*30}px`, '--uy':'-120px', pointerEvents:'none', zIndex:15 }}>
+                                <div className={`w-6 h-6 rounded-full border-2 border-dashed border-white/60 flex items-center justify-center text-[8px] font-black shadow ${c.val===50?'bg-gradient-to-br from-emerald-400 to-emerald-700 text-white':c.val===30?'bg-gradient-to-br from-sky-400 to-sky-700 text-white':c.val===20?'bg-gradient-to-br from-violet-400 to-violet-700 text-white':'bg-gradient-to-br from-slate-300 to-slate-500 text-white'}`}>{c.val}</div>
+                            </div>
+                        ))}
+                        {visualChips.H.map(c=>(
+                            <div key={c.id} className="absolute pointer-events-none z-20" style={{left:`${c.x}%`,top:`${c.y}%`,transform:'translate(-50%,-50%)'}}><Chip value={c.value} colorClass={chipColor(c.value)}/></div>
+                        ))}
+                        <div className="absolute bottom-2 left-0 right-0 flex flex-col items-center pointer-events-none z-10"><span className="text-3xl font-black drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)] text-[#fbbf24]">1 : 1.97</span></div>
+                    </div>
+                    <div className="absolute top-1.5 left-1.5 bg-black/40 text-white/80 text-[8px] px-1.5 py-0.5 rounded-full flex items-center gap-1 border border-white/10 z-20"><IconUsers size={8}/>{playersH.toLocaleString()}</div>
+                    {playerBets.H > 0 && <div className="absolute top-1.5 right-1.5 bg-blue-500 text-white text-[8px] px-1.5 py-0.5 rounded-full font-black border border-blue-400 z-20">My: ${playerBets.H.toLocaleString()}</div>}
+                </div>
+
+                <div onClick={()=>handlePlaceBet('T')}
+                    className={`flex-1 rounded-xl border-4 relative overflow-hidden flex flex-col shadow-lg transition-all duration-200
+                        ${isBettingOpen ? 'cursor-pointer hover:shadow-xl hover:-translate-y-0.5 active:scale-[.98]' : ''}
+                        border-[#758a58] bg-gradient-to-b from-[#8b9e6f] to-[#718554]
+                        ${((coinResult==='T')||(coinResult==='STAND'&&jackpotSide==='T'))&&phase===PHASES.PAYOUT ? 'ring-4 ring-yellow-400 ring-offset-2 ring-offset-[#5c3d22] scale-[1.02] z-10' : ''}`}>
+                    <div className="text-white text-center py-1.5 text-2xl font-black tracking-[0.08em] border-b border-black/10 bg-black/10">TAIL</div>
+                    <div className="flex-1 relative">
+                        {flyingChips.filter(c=>c.side==='T').map(c=>(
+                            <div key={c.id} className={c.flyUp ? 'chip-fly-up' : 'chip-fly-down'}
+                                 style={{position:'absolute', left:`${c.destX}%`, top:`${c.destY}%`, '--rot':`${c.rot}deg`, '--dur':`${c.dur}s`, '--dx':'0px', '--dy':'0px', '--ux':`${(Math.random()-0.5)*30}px`, '--uy':'-120px', pointerEvents:'none', zIndex:15 }}>
+                                <div className={`w-6 h-6 rounded-full border-2 border-dashed border-white/60 flex items-center justify-center text-[8px] font-black shadow ${c.val===50?'bg-gradient-to-br from-emerald-400 to-emerald-700 text-white':c.val===30?'bg-gradient-to-br from-sky-400 to-sky-700 text-white':c.val===20?'bg-gradient-to-br from-violet-400 to-violet-700 text-white':'bg-gradient-to-br from-slate-300 to-slate-500 text-white'}`}>{c.val}</div>
+                            </div>
+                        ))}
+                        {visualChips.T.map(c=>(
+                            <div key={c.id} className="absolute pointer-events-none z-20" style={{left:`${c.x}%`,top:`${c.y}%`,transform:'translate(-50%,-50%)'}}><Chip value={c.value} colorClass={chipColor(c.value)}/></div>
+                        ))}
+                        <div className="absolute bottom-2 left-0 right-0 flex flex-col items-center pointer-events-none z-10"><span className="text-3xl font-black drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)] text-[#fbbf24]">1 : 1.97</span></div>
+                    </div>
+                    <div className="absolute top-1.5 right-1.5 bg-black/40 text-white/80 text-[8px] px-1.5 py-0.5 rounded-full flex items-center gap-1 border border-white/10 z-20">{playersT.toLocaleString()}<IconUsers size={8}/></div>
+                    {playerBets.T > 0 && <div className="absolute top-1.5 left-1.5 bg-blue-500 text-white text-[8px] px-1.5 py-0.5 rounded-full font-black border border-blue-400 z-20">My: ${playerBets.T.toLocaleString()}</div>}
+                </div>
+            </div>
+
+            <div className="h-[72px] shrink-0 px-2 md:px-3 flex items-center justify-between relative z-30 bg-black/10 border-t-2 border-[#3a2808]">
+                <div className="flex-1 flex justify-start">
+                    <div className="flex items-center bg-black/40 rounded-full pl-1 pr-3 border border-white/10 shadow-inner w-[130px] md:w-[150px]">
+                        <div className="w-10 h-10 md:w-11 md:h-11 bg-gradient-to-b from-blue-400 to-blue-600 rounded-full flex items-center justify-center border-2 border-[#382b22] shadow-md z-10 shrink-0"><IconUser size={18} cls="text-white"/></div>
+                        <div className="ml-1.5 overflow-hidden">
+                            <div className="text-[9px] text-white/60 font-bold uppercase tracking-wider">Player Name</div>
+                            <div className="text-xs text-[#fbbf24] font-black truncate">💰 {balance.toLocaleString()}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="relative flex flex-col items-center justify-center w-16 h-full shrink-0">
+                    {isBettingOpen && (
+                        <>
+                            {isChipMenuOpen && (
+                                <div className="absolute bottom-full mb-3 flex gap-1.5 bg-black/90 backdrop-blur-md p-2 rounded-full border border-white/20 shadow-2xl z-[100]">
+                                    {CHIP_VALUES.map(v=>(
+                                        <div key={v} onClick={()=>{setSelectedChip(v);setIsChipMenuOpen(false);}} className="cursor-pointer hover:scale-110 active:scale-95 transition-transform"><Chip value={v} colorClass={chipColor(v)}/></div>
+                                    ))}
+                                </div>
+                            )}
+                            <div onClick={()=>setIsChipMenuOpen(!isChipMenuOpen)} className="relative z-50 rounded-full ring-2 ring-white/30 transition-all cursor-pointer hover:scale-110 active:scale-95"><Chip value={selectedChip} colorClass={chipColor(selectedChip)}/></div>
+                        </>
+                    )}
+                </div>
+
+                <div className="flex-1 flex justify-end gap-1.5 md:gap-2">
+                    {isBettingOpen && (
+                        <>
+                            <button onClick={handleUndo} className="w-10 h-10 md:w-11 md:h-11 bg-white rounded-full flex items-center justify-center border-2 border-gray-300 shadow active:scale-95 text-gray-700 hover:text-black transition-all" title="Undo"><IconUndo size={16} sw={2.5}/></button>
+                            <button onClick={handleCancel} className="w-10 h-10 md:w-11 md:h-11 bg-white rounded-full flex items-center justify-center border-2 border-red-300 shadow active:scale-95 hover:brightness-110 transition-all" title="Cancel"><IconX size={18} sw={2.5} cls="text-red-500"/></button>
+                            <button onClick={handleDouble} className="w-10 h-10 md:w-11 md:h-11 bg-white rounded-full flex items-center justify-center border-2 border-gray-300 shadow active:scale-95 text-gray-700 hover:text-black transition-all font-black text-base" title="Double">×2</button>
+                        </>
+                    )}
+                </div>
+            </div>
+
+            {/* ROADMAP / HISTORY GRID (Replaces old fixed live pool) */}
+            <div className="flex flex-row h-24 md:h-28 shrink-0 bg-[#f8fafc] border-t-2 border-[#e2e8f0]">
+                <div ref={gridRef}
+                    className="flex-1 p-2 md:p-3 flex flex-row items-start gap-1 md:gap-1.5 no-scrollbar overflow-x-auto"
+                    style={{scrollBehavior:'smooth'}}>
+                    {displayCols.map((col,ci)=>(
+                        <div key={ci} className="flex flex-col gap-1 md:gap-1.5 shrink-0">
+                            {col.map((r,ri)=>(
+                                <div key={ri} className={`w-[16px] h-[16px] md:w-[20px] md:h-[20px] rounded-full flex items-center justify-center text-[8px] md:text-[10px] font-black border shrink-0
+                                    ${r==='H'?'bg-[#ea580c] text-white border-[#c2410c]':'bg-[#16a34a] text-white border-[#15803d]'}`}>
+                                    {r}
+                                </div>
+                            ))}
+                        </div>
+                    ))}
+                </div>
+                <div className="w-24 md:w-32 bg-white border-l border-gray-200 p-2 flex flex-col justify-center items-end text-right shrink-0 shadow-[-4px_0_10px_rgba(0,0,0,0.02)] z-10">
+                    <div className="font-bold text-[#ea580c] mb-1.5 flex items-center gap-1.5 text-[10px] md:text-xs">
+                        HEAD <span className="bg-orange-100 px-1.5 py-0.5 rounded text-orange-700">{headPct}%</span>
+                    </div>
+                    <div className="font-bold text-[#15803d] mb-1.5 flex items-center gap-1.5 text-[10px] md:text-xs">
+                        TAIL <span className="bg-green-100 px-1.5 py-0.5 rounded text-green-700">{tailPct}%</span>
+                    </div>
+                    <div className="text-[8px] md:text-[9px] text-gray-400 leading-tight uppercase font-semibold mt-1">Calculated from<br/>last 60 rounds</div>
+                </div>
+            </div>
+
+        </div>
+        </div>
+    );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
